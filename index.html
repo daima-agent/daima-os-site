@@ -17,10 +17,43 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <title>Даима — система</title>
-    <script type="module" crossorigin src="./assets/index-DN6wnTLO.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-N8KDAAW9.css">
+    <script type="module" crossorigin src="./assets/index-8018d101-CztIK0Ml.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-8018d101-Dk9TEM7P.css">
   </head>
   <body>
     <div id="root"></div>
+    <!-- Защита от белого экрана (15.12.2026): GitHub иногда отдаёт файл программы или оформления пустым. Не запустилась
+         программа через 1,5 секунды после загрузки — берём её файл заново мимо кэша (до двух раз); пустое оформление — тоже.
+         Не помогло — вместо белого экрана просьба обновить страницу. main.tsx ставит window.daimaStarted -->
+    <script>
+      (function () {
+        var tries = 0
+        function fresh(u) { return u.split('?')[0] + '?r=' + Date.now() + '-' + tries }
+        function fixCss() {
+          var links = document.querySelectorAll('link[rel="stylesheet"][href*="assets/"]')
+          for (var i = 0; i < links.length; i++) {
+            var l = links[i], empty = false
+            try { empty = !l.sheet || l.sheet.cssRules.length === 0 } catch (e) { empty = false }
+            if (empty) { var n = l.cloneNode(); n.href = fresh(l.href); l.parentNode.insertBefore(n, l.nextSibling) }
+          }
+        }
+        function check() {
+          fixCss()
+          if (window.daimaStarted) return
+          var s = document.querySelector('script[type="module"][src*="assets/"]')
+          if (s && tries < 2) {
+            tries++
+            import(fresh(s.src)).catch(function () {}).finally(function () { setTimeout(check, 6000) })
+            return
+          }
+          var root = document.getElementById('root')
+          if (root && !root.firstChild) {
+            root.innerHTML = '<p style="font:16px sans-serif;text-align:center;margin-top:30vh">ОС не загрузилась. ' +
+              '<a href="" onclick="location.reload();return false">Обновить страницу</a></p>'
+          }
+        }
+        window.addEventListener('load', function () { setTimeout(check, 1500) })
+      })()
+    </script>
   </body>
 </html>
