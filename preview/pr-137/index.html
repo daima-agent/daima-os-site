@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#FAFAF8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0E1211" media="(prefers-color-scheme: dark)" />
+    <!-- Фон до загрузки стилей — без вспышки белым в тёмной теме. Цвета — те же, что --bg в src/styles.css -->
+    <style>
+      html { background: #fafaf8; color-scheme: light dark }
+      @media (prefers-color-scheme: dark) { html { background: #0e1211 } }
+    </style>
+    <link rel="icon" type="image/svg+xml" href="./daima.svg" />
+    <!-- Значок установленной ОС (Mac, Android, iPhone): знак Даимы во всё поле. Вкладка браузера — по-прежнему daima.svg -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <title>Даима — система</title>
+    <script type="module" crossorigin src="./assets/index-3ac5966f-DMnBgCR_.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-3ac5966f-B8jUxg_S.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- Защита от белого экрана (15.12.2026): GitHub иногда отдаёт файл программы или оформления пустым. Не запустилась
+         программа через 1,5 секунды после загрузки — берём её файл заново мимо кэша (до двух раз); пустое оформление — тоже.
+         Не помогло — вместо белого экрана просьба обновить страницу. main.tsx ставит window.daimaStarted -->
+    <script>
+      (function () {
+        var tries = 0
+        function fresh(u) { return u.split('?')[0] + '?r=' + Date.now() + '-' + tries }
+        function fixCss() {
+          var links = document.querySelectorAll('link[rel="stylesheet"][href*="assets/"]')
+          for (var i = 0; i < links.length; i++) {
+            var l = links[i], empty = false
+            try { empty = !l.sheet || l.sheet.cssRules.length === 0 } catch (e) { empty = false }
+            if (empty) { var n = l.cloneNode(); n.href = fresh(l.href); l.parentNode.insertBefore(n, l.nextSibling) }
+          }
+        }
+        function check() {
+          fixCss()
+          if (window.daimaStarted) return
+          var s = document.querySelector('script[type="module"][src*="assets/"]')
+          if (s && tries < 2) {
+            tries++
+            import(fresh(s.src)).catch(function () {}).finally(function () { setTimeout(check, 6000) })
+            return
+          }
+          var root = document.getElementById('root')
+          if (root && !root.firstChild) {
+            root.innerHTML = '<p style="font:16px sans-serif;text-align:center;margin-top:30vh">ОС не загрузилась. ' +
+              '<a href="" onclick="location.reload();return false">Обновить страницу</a></p>'
+          }
+        }
+        window.addEventListener('load', function () { setTimeout(check, 1500) })
+      })()
+    </script>
+  </body>
+</html>
