@@ -2,7 +2,7 @@
 // Ничего не кэширует и запросы страницы не трогает: загрузка и обновления ОС — как без него.
 // Область — папка, откуда он загружен (./): корень сайта или просмотр preview/pr-N/
 // Напоминание о заказе, ждущем подтверждения (db/123): в нём tag (новое заменяет прежнее о том же заказе) и accept —
-// пропуск для кнопки «Принято» прямо в уведомлении (Android; iPhone кнопок не показывает — там нажатие открывает кассу)
+// пропуск для кнопки «Принято» (у напоминания о заказе ко времени, db/129, — accept_title «Принял») прямо в уведомлении (Android; iPhone кнопок не показывает — там нажатие открывает кассу)
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
@@ -35,7 +35,7 @@ self.addEventListener('push', (e) => {
   }
   if (d.accept) {
     data.accept = d.accept
-    options.actions = [{ action: 'accept', title: 'Принято' }]
+    options.actions = [{ action: 'accept', title: d.accept_title || 'Принято' }]
   }
   e.waitUntil((async () => {
     if (d.tag) await closeSame(d.tag)
