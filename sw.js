@@ -9,6 +9,17 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
 
 const icon = () => new URL('icon-192.png', self.registration.scope).href
 
+// Значок из уведомления (db/131: у сообщений гостей — значок «Разговоров»): только относительный путь внутри своей области
+function iconOf(path) {
+  if (typeof path !== 'string' || !path || /^([a-z][a-z0-9+.-]*:|[\\/])/i.test(path)) return icon()
+  try {
+    const url = new URL(path, self.registration.scope).href
+    return url.startsWith(self.registration.scope) ? url : icon()
+  } catch {
+    return icon()
+  }
+}
+
 // iPhone не заменяет уведомление по tag — прежние о том же закрываем сами
 async function closeSame(tag) {
   try {
@@ -27,7 +38,7 @@ self.addEventListener('push', (e) => {
     d = { body: e.data ? e.data.text() : '' }
   }
   const data = { url: d.url || './' }
-  const options = { body: d.body || '', icon: icon(), lang: 'ru', data }
+  const options = { body: d.body || '', icon: iconOf(d.icon), lang: 'ru', data }
   if (d.tag) {
     data.tag = d.tag
     options.tag = d.tag
@@ -79,8 +90,8 @@ async function accept(data) {
   }
 }
 
-// Нажатие: открытая ОС этой области выводится вперёд и переходит по адресу уведомления; нет открытой —
-// открывается новая. Окна просмотра (preview/…) лежат внутри области корня — их не трогаем
+// Нажатие: открытая страница той же программы (ОС или «Разговоры») выводится вперёд и переходит по адресу уведомления;
+// нет открытой — открывается новая. Окна просмотра (preview/…) лежат внутри области корня — их не трогаем
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
   const data = e.notification.data || {}
@@ -92,10 +103,14 @@ self.addEventListener('notificationclick', (e) => {
   const home = new URL(self.registration.scope).pathname
   e.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    const mine = all.find((c) => {
-      const p = new URL(c.url).pathname
-      return p === home || p === home + 'index.html'
-    })
+    // GitHub отдаёт страницы и без .html
+    const page = (u) => {
+      const p = new URL(u).pathname
+      if (p === home || p === home + 'index.html') return 'os'
+      return p === home + 'razgovory' || p === home + 'razgovory.html' ? 'talks' : null
+    }
+    const want = page(url) || 'os'
+    const mine = all.find((c) => page(c.url) === want)
     if (mine) {
       mine.postMessage({ type: 'daima-open', url })
       return mine.focus()
