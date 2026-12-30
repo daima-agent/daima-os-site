@@ -20,16 +20,11 @@ footer{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 h1{font-size:20px}
 header p{color:var(--muted);font-size:14px}
 main{flex:1;min-height:0;position:relative;border-block:1px solid var(--line)}
-#map{position:absolute;inset:0}
+#map{position:absolute;inset:0;width:100%;height:100%;border:0}
 #note{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
 button,a.go{display:inline-block;min-height:48px;padding:12px 24px;border-radius:12px;font:600 16px/24px system-ui,-apple-system,sans-serif;cursor:pointer}
 a.go{width:100%;max-width:360px;background:var(--accent);color:var(--on-accent);text-decoration:none}
 button{background:none;border:1px solid var(--muted);color:var(--ink)}
-/* Метка: остриё стоит ровно в точке */
-.pin{position:relative;width:0;height:0}
-.pin::before,.pin::after{content:"";position:absolute}
-.pin::before{left:-20px;bottom:14px;width:28px;height:28px;border-radius:50%;background:var(--accent);border:6px solid #14181a}
-.pin::after{left:-2px;bottom:0;width:4px;height:16px;background:#14181a;border-radius:2px}
 </style>
 </head>
 <body>
@@ -38,7 +33,6 @@ button{background:none;border:1px solid var(--muted);color:var(--ink)}
   <p>Если точка не там, напишите в чат правильный адрес</p>
 </header>
 <main>
-  <div id="map"></div>
   <div id="note" role="status">
     <p id="text">Загружаем карту…</p>
     <button id="retry" type="button" hidden>Повторить</button>
@@ -47,10 +41,6 @@ button{background:none;border:1px solid var(--muted);color:var(--ink)}
 <footer id="foot" hidden><a class="go" id="open" rel="noopener">Открыть в Яндекс Картах</a></footer>
 <noscript><p>Чтобы увидеть карту, включите JavaScript</p></noscript>
 <script>
-// Ключ JavaScript API Яндекс Карт. Он виден на странице по замыслу и ограничен в кабинете Яндекса по адресу сайта.
-// Другие ключи сюда не класть
-const KEY = '5e5b861b-4f79-42b7-87c8-a34d349786ff'
-
 /* разбор:начало */
 // Точка из адреса: ровно по одному lat и lon, обычные десятичные числа в допустимых границах. Иначе null
 function parsePoint(search) {
@@ -65,6 +55,12 @@ function parsePoint(search) {
   const lon = read('lon', 180)
   return lat === null || lon === null ? null : { lat, lon }
 }
+
+// Адрес открытой карты для фрейма. Порядок координат у Яндекса — долгота, широта
+function mapUrl(point) {
+  const at = point.lon.toFixed(6) + ',' + point.lat.toFixed(6)
+  return 'https://yandex.ru/map-widget/v1/?ll=' + at + '&z=17&pt=' + at + '&l=map'
+}
 /* разбор:конец */
 
 const $ = (id) => document.getElementById(id)
@@ -75,46 +71,20 @@ function say(text, canRetry) {
   $('note').hidden = false
 }
 
-// Документация: https://yandex.ru/maps-api/docs/js-api/ref/index.html (типы — пакет @yandex/ymaps3-types).
-// Порядок координат у Яндекса — [долгота, широта]. Логотип и подпись Яндекса на карте ничем не закрываем
+// Открытая карта Яндекса во фрейме, без ключа. Логотип и подпись Яндекса на карте ничем не закрываем.
+// Фрейм создаётся сразу с адресом: load пустого фрейма не засчитается
 function loadMap(point) {
-  let over = false
-  let map
-  const fail = () => {
-    if (over) return
-    over = true
+  // load приходит и при ошибке, поэтому так узнаётся только зависшая загрузка
+  const timer = setTimeout(() => say('Карта не загрузилась', true), 10000)
+  const frame = document.createElement('iframe')
+  frame.id = 'map'
+  frame.title = 'Карта с местом доставки'
+  frame.addEventListener('load', () => {
     clearTimeout(timer)
-    if (map) map.destroy()
-    say('Карта не загрузилась', true)
-  }
-  const timer = setTimeout(fail, 10000)
-  const dark = matchMedia('(prefers-color-scheme: dark)')
-  const theme = () => (dark.matches ? 'dark' : 'light')
-
-  const script = document.createElement('script')
-  script.src = 'https://api-maps.yandex.ru/v3/?apikey=' + encodeURIComponent(KEY) + '&lang=ru_RU'
-  script.onerror = fail
-  script.onload = async () => {
-    try {
-      await ymaps3.ready
-      if (over) return
-      const { YMap, YMapDefaultSchemeLayer, YMapDefaultFeaturesLayer, YMapMarker } = ymaps3
-      const center = [point.lon, point.lat]
-      map = new YMap($('map'), { location: { center, zoom: 17 }, theme: theme() })
-      map.addChild(new YMapDefaultSchemeLayer({}))
-      map.addChild(new YMapDefaultFeaturesLayer({}))
-      const pin = document.createElement('div')
-      pin.className = 'pin'
-      map.addChild(new YMapMarker({ coordinates: center }, pin))
-      over = true
-      clearTimeout(timer)
-      $('note').hidden = true
-      dark.addEventListener('change', () => map.update({ theme: theme() }))
-    } catch {
-      fail()
-    }
-  }
-  document.head.appendChild(script)
+    $('note').hidden = true
+  })
+  frame.src = mapUrl(point)
+  $('note').before(frame)
 }
 
 const point = parsePoint(location.search)
@@ -125,8 +95,7 @@ if (!point) {
   $('foot').hidden = false
   $('open').href = 'https://yandex.ru/maps/?pt=' + point.lon.toFixed(6) + ',' + point.lat.toFixed(6) + '&z=17&l=map'
   $('retry').addEventListener('click', () => location.reload())
-  if (KEY) loadMap(point)
-  else say('Карта скоро появится', false)
+  loadMap(point)
 }
 </script>
 </body>
